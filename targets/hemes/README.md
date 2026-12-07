@@ -59,3 +59,27 @@ make frontend
 ## Repository Documentation
 * **`CONTRIBUTOR_GUIDE.md`** — Clean Architecture rules, `.env` policy, and CybersClub engineering lifecycle.
 * **`docs/operations-manual.md`** — End-to-end guide for running the Ubuntu host VM, configuring DNS (`dnsmasq`) + reverse proxy (`nginx`), and managing services.
+
+
+---
+
+## Deployment & Service Automation
+
+After configuring `.env` (`cp .env.example .env`), bring local DNS (`https://hemes.com`), Nginx reverse proxy (Port `80`), and auto-starting `systemd` services live on your Ubuntu VM:
+
+```bash
+cd targets/hemes
+sudo ./tools/development/setup-vm-dns.sh
+sudo ./tools/development/install-services.sh
+```
+
+---
+
+## Development & Security Roadmap
+
+Following the CybersClub continuous engineering lifecycle (*Design -> Implement -> Observe -> Attack -> Diagnose -> Remediate -> Verify*), upcoming milestones include:
+
+1. **Session 04 Lab Remediation (`emes_peer`):** Implement HMAC challenge-response peer authentication in C to patch the unauthenticated handshake vulnerability.
+2. **End-to-End Encrypted Web Messaging:** Add client-side cryptographic key exchange and message encryption in `apps/web-client/` so even LAN packet sniffing or server relay inspection cannot read chat contents.
+3. **User Profiles & Presence:** Expand the PostgreSQL schema and React UI with profile bios, status indicators, and public key fingerprints.
+4. **Group Conversations:** Extend the WebSocket relay protocol (`contracts/protocols/ws-events.json`) and local browser chat vault to support multi-user LAN rooms.

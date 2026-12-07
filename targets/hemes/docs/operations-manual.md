@@ -131,3 +131,31 @@ dig @127.0.0.1 https://hemes.com +short
    ```bash
    sudo -u postgres psql -d hemes -c "TRUNCATE TABLE users RESTART IDENTITY;"
    ```
+
+
+---
+
+## 7. Automated Background Services (`systemd`)
+
+Instead of keeping two terminal windows open manually, register **Hemes** as persistent background services that start automatically on VM boot:
+
+```bash
+cd targets/hemes
+sudo ./tools/development/install-services.sh
+```
+
+### Managing Background Services
+* **Check live status:**
+  ```bash
+  sudo systemctl status hemes-backend hemes-frontend --no-pager
+  ```
+* **View live logs:**
+  ```bash
+  sudo journalctl -u hemes-backend -u hemes-frontend -f
+  ```
+* **Before running `make test`:** Stop the background services first so Ports `8000` and `3000` are free for the integration test runner, then start them back up afterward:
+  ```bash
+  sudo systemctl stop hemes-backend hemes-frontend
+  make test
+  sudo systemctl start hemes-backend hemes-frontend
+  ```
