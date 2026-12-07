@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Hemes End-to-End Integration Test
-# - Installs backend & frontend npm dependencies
-# - Verifies PostgreSQL (5432), Node.js Backend (8000), and React Frontend (3000)
-# - Tests cross-tier connectivity (Frontend -> Backend -> PostgreSQL + WebSocket)
-# - Cleans up test processes and test DB rows on exit, reporting any failures
 # ==============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -44,7 +40,6 @@ cleanup() {
         echo "[*] Stopped test frontend (PID $FRONTEND_PID)"
     fi
 
-    # Remove temporary test users created during the run
     PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d hemes \
         -c "DELETE FROM users WHERE username LIKE 'inttest_%';" >/dev/null 2>&1 || true
 
@@ -60,7 +55,10 @@ cleanup() {
             echo "   - $err"
         done
         echo ""
-        echo "  Logs saved at: $BACKEND_LOG and $FRONTEND_LOG"
+        echo "  --- Last 15 lines of Backend Log ($BACKEND_LOG) ---"
+        tail -n 15 "$BACKEND_LOG" 2>/dev/null || true
+        echo "  --- Last 15 lines of Frontend Log ($FRONTEND_LOG) ---"
+        tail -n 15 "$FRONTEND_LOG" 2>/dev/null || true
     fi
     echo "============================================================"
 }
@@ -96,7 +94,6 @@ fi
 if pg_isready -h 127.0.0.1 -p 5432 >/dev/null 2>&1; then
     record_pass "PostgreSQL is accepting connections on 127.0.0.1:5432"
 
-    # Ensure database and schema exist
     sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname = 'hemes'" 2>/dev/null | grep -q 1 || \
         sudo -u postgres psql -c "CREATE DATABASE hemes;" >/dev/null 2>&1 || true
 
@@ -121,13 +118,13 @@ else
     BACKEND_PID=$!
 
     for _ in $(seq 1 15); do
-        if curl -sf http://127.0.0 >/dev/null 2>&1; then
+        if curl -sf "http://127.0.0" >/dev/null 2>&1; then
             break
         fi
         sleep 0.5
     done
 
-    HEALTH_RES=$(curl -sf http://127.0.0 || true)
+    HEALTH_RES=$(curl -sf "http://127.0.0" || true)
     if echo "$HEALTH_RES" | grep -q '"status":"ok"'; then
         record_pass "Backend HTTP server responded healthy on port 8000"
     else
@@ -144,11 +141,11 @@ TS=$(date +%s)
 USER_A="inttest_a_${TS}"
 USER_B="inttest_b_${TS}"
 
-REG_A=$(curl -sf -X POST http://127.0.0 \
+REG_A=$(curl -sf -X POST "http://127.0.0" \
     -H "Content-Type: application/json" \
     -d "{\"username\":\"$USER_A\",\"password\":\"Pass1234\"}" || true)
 
-REG_B=$(curl -sf -X POST http://127.0.0 \
+REG_B=$(curl -sf -X POST "http://127.0.0" \
     -H "Content-Type: application/json" \
     -d "{\"username\":\"$USER_B\",\"password\":\"Pass1234\"}" || true)
 
@@ -158,7 +155,7 @@ else
     record_fail "Backend could not register users in PostgreSQL (check DB connection/credentials)"
 fi
 
-LOGIN_A=$(curl -sf -X POST http://127.0.0 \
+LOGIN_A=$(curl -sf -X POST "http://127.0.0" \
     -H "Content-Type: application/json" \
     -d "{\"username\":\"$USER_A\",\"password\":\"Pass1234\"}" || true)
 
@@ -180,7 +177,6 @@ else
     record_fail "Friend search endpoint failed to locate registered peer"
 fi
 
-# Verify two WebSocket clients can connect to Backend and relay a live message
 WS_CHECK=$(NODE_PATH="$HEMES_ROOT/apps/backend/node_modules" node -e '
 const WebSocket = require("ws");
 const tokenA = process.argv[1];
@@ -232,21 +228,20 @@ else
     FRONTEND_PID=$!
 
     for _ in $(seq 1 20); do
-        if curl -sf http://127.0.0.1:3000 >/dev/null 2>&1; then
+        if curl -sf "http://127.0.0.1:3000" >/dev/null 2>&1; then
             break
         fi
         sleep 0.5
     done
 
-    FRONT_HTML=$(curl -sf http://127.0.0.1:3000 || true)
+    FRONT_HTML=$(curl -sf "http://127.0.0.1:3000" || true)
     if echo "$FRONT_HTML" | grep -q "Hemes"; then
         record_pass "React frontend server served index.html on port 3000"
     else
         record_fail "React frontend failed to start or respond on port 3000 (see $FRONTEND_LOG)"
     fi
 
-    # Verify Frontend -> Backend visibility (CORS & API route reachable from Frontend origin)
-    CORS_HEADERS=$(curl -sI -X OPTIONS http://127.0.0 \
+    CORS_HEADERS=$(curl -sI -X OPTIONS "http://127.0.0" \
         -H "Origin: http://127.0.0.1:3000" \
         -H "Access-Control-Request-Method: GET" || true)
 
