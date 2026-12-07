@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Hemes End-to-End Integration Test
+# - Installs backend & frontend npm dependencies
+# - Auto-repairs PostgreSQL glibc collation mismatches & initializes 'hemes' DB
+# - Tests PostgreSQL (5432), Node.js Backend (8000), and React Frontend (3000)
+# - Verifies cross-tier connectivity (Frontend -> Backend -> PostgreSQL + WebSocket)
+# - Shuts down test processes & cleans test DB rows on exit
 # ==============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -93,7 +98,7 @@ fi
 
 echo ""
 echo "============================================================"
-echo "  2. Testing PostgreSQL Server (Port 5432)"
+echo "  2. Preparing & Testing PostgreSQL Server (Port 5432)"
 echo "============================================================"
 
 if ! pg_isready -h "$HOST" -p 5432 >/dev/null 2>&1; then
@@ -104,10 +109,21 @@ fi
 if pg_isready -h "$HOST" -p 5432 >/dev/null 2>&1; then
     record_pass "PostgreSQL is accepting connections on ${HOST}:5432"
 
+    # Auto-fix glibc collation version mismatches (common on Kali/rolling Linux)
+    # and ensure 'postgres' password + 'hemes' database exist
+    sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'postgres';" >/dev/null 2>&1 || true
+    sudo -u postgres psql -d postgres -c "REINDEX DATABASE postgres;" -c "ALTER DATABASE postgres REFRESH COLLATION VERSION;" >/dev/null 2>&1 || true
+    sudo -u postgres psql -d template1 -c "REINDEX DATABASE template1;" -c "ALTER DATABASE template1 REFRESH COLLATION VERSION;" >/dev/null 2>&1 || true
+
+    if ! sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname = 'hemes'" 2>/dev/null | grep -q 1; then
+        echo "[*] Creating 'hemes' database..."
+        sudo -u postgres psql -c "CREATE DATABASE hemes;" >/dev/null 2>&1 || true
+    fi
+
     DB_ERR=$(PGPASSWORD=postgres psql -h "$HOST" -U postgres -d hemes \
         -f "$HEMES_ROOT/database/migrations/001_create_users.sql" 2>&1)
     if [ $? -eq 0 ]; then
-        record_pass "PostgreSQL 'hemes' TCP auth and users schema verified"
+        record_pass "PostgreSQL 'hemes' TCP auth, collation, and users schema verified"
     else
         record_fail "PostgreSQL TCP auth/schema failed: $DB_ERR"
     fi

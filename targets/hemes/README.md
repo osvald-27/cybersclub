@@ -18,7 +18,7 @@ Hemes separates identity discovery from message storage:
 
 ## LAN Access via DNS (`http://hemes.com`)
 
-On the isolated CybersClub LAN, a local DNS responder (`dnsmasq`) and reverse proxy (`nginx`) map `www.hemes.com` directly to the host VM's bridged LAN IP address so students on laptops and phones do not need to type IP addresses or port numbers:
+On the isolated CybersClub LAN, a local DNS responder (`dnsmasq`) and reverse proxy (`nginx`) map `www.hemes.com` directly to the host VM's reachable LAN IP address so students on laptops and phones do not need to type IP addresses or port numbers:
 
 1. Connect your laptop or phone to the **CybersClub Wi-Fi / LAN**.
 2. Open any browser and navigate to **`http://hemes.com`**.
@@ -27,21 +27,25 @@ On the isolated CybersClub LAN, a local DNS responder (`dnsmasq`) and reverse pr
 
 ---
 
-## Quick Start (Local Development)
+## Quick Start & Verification
 
 ```bash
 cd targets/hemes
 
-# 1. Install backend and frontend dependencies
-make install
+# 1. Run the automated end-to-end integration test
+#    (Installs dependencies, repairs PostgreSQL collation/DB if needed,
+#     tests DB + Backend + WebSocket + Frontend, and cleans up)
+make test
 
-# 2. Create the 'hemes' PostgreSQL database and users table
-make db-init
-
-# 3. Start the backend (Terminal 1) and frontend (Terminal 2)
+# 2. Start the backend (Terminal 1) and frontend (Terminal 2)
 make backend
 make frontend
 ```
+
+> **Note on PostgreSQL `glibc` Collation Mismatches:** On rolling Linux distributions (such as Kali Linux), OS `glibc` upgrades can trigger a `template1 has a collation version mismatch` error when creating the database. `make test` resolves this automatically, or you can refresh it manually via:
+> ```bash
+> sudo -u postgres psql -d template1 -c "REINDEX DATABASE template1;" -c "ALTER DATABASE template1 REFRESH COLLATION VERSION;"
+> ```
 
 ---
 
