@@ -1,8 +1,27 @@
+# Compiled Session 4 binaries (keep directory tracked via .gitkeep)
 session4/bin/*
 !session4/bin/.gitkeep
+
+# Generic C/C++ build artifacts
+*.o
+*.out
+*.exe
+
+# Node.js & Frontend build outputs
 **/node_modules/
 **/dist/
 **/build/
+.vite/
+
+# Environment & local secrets
 .env
+.env.local
+*.pem
+*.key
+
+# Editor & OS temporary files
 *.bkp
+*.swp
+*~
 .DS_Store
+Thumbs.db
