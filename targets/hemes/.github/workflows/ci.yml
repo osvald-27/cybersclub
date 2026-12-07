@@ -1,0 +1,74 @@
+name: CybersClub CI — Build & Integration Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-session4:
+    name: Build Session 04 C Binaries & Check Python Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y build-essential python3
+
+      - name: Compile Session 04 C demos into bin/
+        run: |
+          make -C session4
+          test -x session4/bin/read_keyboard
+          test -x session4/bin/read_mouse
+          test -x session4/bin/read_event
+          test -x session4/bin/socket_demo
+
+      - name: Syntax-check Session 04 Python lab & demo scripts
+        run: python3 -m py_compile session4/demos/04-application/*.py session4/lab/attack/*.py session4/lab/verification/*.py
+
+  test-hemes:
+    name: Hemes Full-Stack Integration Test (Postgres + Node + React)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hemes
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install PostgreSQL client tools
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client iproute2 curl
+
+      - name: Create .env from template for CI
+        run: |
+          cd targets/hemes
+          cp .env.example .env
+          sed -i 's|<YOUR_HOST_LAN_IP>|127.0.0.1|g' .env
+          sed -i 's|<YOUR_VM_NAT_IP>|127.0.0.1|g' .env
+          sed -i 's|<YOUR_LAB_SUBNET_CIDR>|127.0.0.0/8|g' .env
+          sed -i 's|change-me-to-a-strong-random-secret|ci-test-secret-key|g' .env
+
+      - name: Run Hemes end-to-end integration test
+        run: |
+          cd targets/hemes
+          make test
