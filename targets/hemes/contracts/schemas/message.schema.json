@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org",
+  "title": "HemesMessagePacket",
+  "type": "object",
+  "required": ["type", "from", "to", "text", "timestamp"],
+  "properties": {
+    "type": { "type": "string", "enum": ["MSG_SEND", "MSG_DELIVER", "MSG_ACK"] },
+    "from": { "type": "string" },
+    "to": { "type": "string" },
+    "text": { "type": "string" },
+    "timestamp": { "type": "string", "format": "date-time" }
+  }
+}

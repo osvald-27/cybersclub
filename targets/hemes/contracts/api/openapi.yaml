@@ -1,0 +1,18 @@
+openapi: 3.0.3
+info:
+  title: Hemes LAN Messaging API
+  version: 1.0.0
+  description: Contract-first REST API for user registration, authentication, and LAN friend discovery.
+paths:
+  /api/health:
+    get:
+      summary: Service health check
+  /api/auth/register:
+    post:
+      summary: Register a new user with unique username and password
+  /api/auth/login:
+    post:
+      summary: Authenticate user and return session token
+  /api/users/search:
+    get:
+      summary: Search registered users by username prefix over LAN

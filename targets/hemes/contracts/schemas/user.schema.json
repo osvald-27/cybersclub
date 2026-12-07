@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org",
+  "title": "HemesUser",
+  "type": "object",
+  "required": ["id", "username"],
+  "properties": {
+    "id": { "type": "integer" },
+    "username": { "type": "string", "pattern": "^[a-zA-Z0-9_]{3,32}$" },
+    "online": { "type": "boolean" }
+  }
+}

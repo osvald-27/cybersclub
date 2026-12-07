@@ -1,0 +1,7 @@
+{
+  "endpoint": "/ws",
+  "auth": "query.token (Bearer JWT)",
+  "clientToServer": ["MSG_SEND"],
+  "serverToClient": ["MSG_DELIVER", "MSG_ACK", "ERROR"],
+  "persistencePolicy": "Transient server relay only; chat history is stored exclusively client-side."
+}
