@@ -1,0 +1,8 @@
+session4/bin/*
+!session4/bin/.gitkeep
+**/node_modules/
+**/dist/
+**/build/
+.env
+*.bkp
+.DS_Store
