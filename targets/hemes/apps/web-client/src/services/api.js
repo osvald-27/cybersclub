@@ -1,5 +1,6 @@
-const API_BASE = `http://${window.location.hostname}:8000/api`;
-export const WS_BASE = `ws://${window.location.hostname}:8000/ws`;
+const API_BASE = '/api';
+const WS_PROTO = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+export const WS_BASE = `${WS_PROTO}//${window.location.host}/ws`;
 
 export async function authRequest(endpoint, username, password) {
   const res = await fetch(`${API_BASE}/auth/${endpoint}`, {
