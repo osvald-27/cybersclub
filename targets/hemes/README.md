@@ -16,9 +16,21 @@ Hemes separates identity discovery from message storage:
 
 ---
 
+## Configuration (`.env`)
+
+All host-specific IP addresses, database credentials, and secrets are stored in `.env` (excluded from Git). Before running the system:
+
+```bash
+cd targets/hemes
+cp .env.example .env
+# Edit .env and set HOST_LAN_IP, VM_GUEST_IP, LAB_SUBNET, and JWT_SECRET
+```
+
+---
+
 ## LAN Access via DNS (`http://hemes.com`)
 
-On the isolated CybersClub LAN, a local DNS responder (`dnsmasq`) and reverse proxy (`nginx`) map `www.hemes.com` directly to the host VM's reachable LAN IP address so students on laptops and phones do not need to type IP addresses or port numbers:
+On the isolated CybersClub LAN, a local DNS responder (`dnsmasq`) and reverse proxy (`nginx`) map `https://hemes.com` directly to your configured `HOST_LAN_IP` so students on laptops and phones do not need to type IP addresses or port numbers:
 
 1. Connect your laptop or phone to the **CybersClub Wi-Fi / LAN**.
 2. Open any browser and navigate to **`http://hemes.com`**.
@@ -42,13 +54,8 @@ make backend
 make frontend
 ```
 
-> **Note on PostgreSQL `glibc` Collation Mismatches:** On rolling Linux distributions (such as Kali Linux), OS `glibc` upgrades can trigger a `template1 has a collation version mismatch` error when creating the database. `make test` resolves this automatically, or you can refresh it manually via:
-> ```bash
-> sudo -u postgres psql -d template1 -c "REINDEX DATABASE template1;" -c "ALTER DATABASE template1 REFRESH COLLATION VERSION;"
-> ```
-
 ---
 
 ## Repository Documentation
-* **`CONTRIBUTOR_GUIDE.md`** — Clean Architecture rules, directory map, and CybersClub engineering lifecycle.
+* **`CONTRIBUTOR_GUIDE.md`** — Clean Architecture rules, `.env` policy, and CybersClub engineering lifecycle.
 * **`docs/operations-manual.md`** — End-to-end guide for running the Ubuntu host VM, configuring DNS (`dnsmasq`) + reverse proxy (`nginx`), and managing services.

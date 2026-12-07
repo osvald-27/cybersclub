@@ -1,21 +1,27 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Hemes End-to-End Integration Test
-# - Installs backend & frontend npm dependencies
-# - Auto-repairs PostgreSQL glibc collation mismatches & initializes 'hemes' DB
-# - Tests PostgreSQL (5432), Node.js Backend (8000), and React Frontend (3000)
-# - Verifies cross-tier connectivity (Frontend -> Backend -> PostgreSQL + WebSocket)
-# - Shuts down test processes & cleans test DB rows on exit
 # ==============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HEMES_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-HOST="127.0.0.1"
-BACKEND_PORT="8000"
-FRONTEND_PORT="3000"
-API_URL="http://${HOST}:${BACKEND_PORT}/api"
-FRONT_URL="http://${HOST}:${FRONTEND_PORT}"
+if [ -f "$HEMES_ROOT/.env" ]; then
+    set -a
+    source "$HEMES_ROOT/.env"
+    set +a
+fi
+
+HOST="${DB_HOST:-127.0.0.1}"
+DB_P="${DB_PORT:-5432}"
+DB_U="${DB_USER:-postgres}"
+DB_PW="${DB_PASSWORD:-postgres}"
+DB_N="${DB_NAME:-hemes}"
+
+BACKEND_PORT="${BACKEND_PORT:-8000}"
+FRONTEND_PORT="${FRONTEND_PORT:-3000}"
+API_URL="http://127.0.0.1:${BACKEND_PORT}/api"
+FRONT_URL="http://127.0.0.1:${FRONTEND_PORT}"
 
 BACKEND_PID=""
 FRONTEND_PID=""
@@ -55,7 +61,7 @@ cleanup() {
 
     pkill -f "vite --host 0.0.0.0 --port ${FRONTEND_PORT}" 2>/dev/null || true
 
-    PGPASSWORD=postgres psql -h "$HOST" -U postgres -d hemes \
+    PGPASSWORD="$DB_PW" psql -h "$HOST" -p "$DB_P" -U "$DB_U" -d "$DB_N" \
         -c "DELETE FROM users WHERE username LIKE 'inttest_%';" >/dev/null 2>&1 || true
 
     echo ""
@@ -98,37 +104,33 @@ fi
 
 echo ""
 echo "============================================================"
-echo "  2. Preparing & Testing PostgreSQL Server (Port 5432)"
+echo "  2. Testing PostgreSQL Server (Port ${DB_P})"
 echo "============================================================"
 
-if ! pg_isready -h "$HOST" -p 5432 >/dev/null 2>&1; then
+if ! pg_isready -h "$HOST" -p "$DB_P" >/dev/null 2>&1; then
     sudo systemctl start postgresql 2>/dev/null || true
     sleep 2
 fi
 
-if pg_isready -h "$HOST" -p 5432 >/dev/null 2>&1; then
-    record_pass "PostgreSQL is accepting connections on ${HOST}:5432"
+if pg_isready -h "$HOST" -p "$DB_P" >/dev/null 2>&1; then
+    record_pass "PostgreSQL is accepting connections on ${HOST}:${DB_P}"
 
-    # Auto-fix glibc collation version mismatches (common on Kali/rolling Linux)
-    # and ensure 'postgres' password + 'hemes' database exist
-    sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'postgres';" >/dev/null 2>&1 || true
-    sudo -u postgres psql -d postgres -c "REINDEX DATABASE postgres;" -c "ALTER DATABASE postgres REFRESH COLLATION VERSION;" >/dev/null 2>&1 || true
+    # Refresh glibc collation version if needed and ensure DB exists
+    sudo -u postgres psql -c "ALTER DATABASE postgres REFRESH COLLATION VERSION;" >/dev/null 2>&1 || true
     sudo -u postgres psql -d template1 -c "REINDEX DATABASE template1;" -c "ALTER DATABASE template1 REFRESH COLLATION VERSION;" >/dev/null 2>&1 || true
+    sudo -u postgres psql -c "ALTER USER ${DB_U} WITH PASSWORD '${DB_PW}';" >/dev/null 2>&1 || true
+    sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname = '${DB_N}'" 2>/dev/null | grep -q 1 || \
+        sudo -u postgres psql -c "CREATE DATABASE ${DB_N};" >/dev/null 2>&1 || true
 
-    if ! sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname = 'hemes'" 2>/dev/null | grep -q 1; then
-        echo "[*] Creating 'hemes' database..."
-        sudo -u postgres psql -c "CREATE DATABASE hemes;" >/dev/null 2>&1 || true
-    fi
-
-    DB_ERR=$(PGPASSWORD=postgres psql -h "$HOST" -U postgres -d hemes \
+    DB_ERR=$(PGPASSWORD="$DB_PW" psql -h "$HOST" -p "$DB_P" -U "$DB_U" -d "$DB_N" \
         -f "$HEMES_ROOT/database/migrations/001_create_users.sql" 2>&1)
     if [ $? -eq 0 ]; then
-        record_pass "PostgreSQL 'hemes' TCP auth, collation, and users schema verified"
+        record_pass "PostgreSQL '${DB_N}' TCP auth and users schema verified"
     else
         record_fail "PostgreSQL TCP auth/schema failed: $DB_ERR"
     fi
 else
-    record_fail "PostgreSQL server is NOT running or unreachable on ${HOST}:5432"
+    record_fail "PostgreSQL server is NOT running or unreachable on ${HOST}:${DB_P}"
 fi
 
 echo ""
@@ -139,7 +141,7 @@ echo "============================================================"
 if ss -lnt | grep -q ":${BACKEND_PORT} "; then
     record_fail "Port ${BACKEND_PORT} is already in use before test started"
 else
-    (cd "$HEMES_ROOT/apps/backend" && node src/server.js >"$BACKEND_LOG" 2>&1) &
+    (cd "$HEMES_ROOT/apps/backend" && PORT="$BACKEND_PORT" DB_HOST="$HOST" DB_PORT="$DB_P" DB_USER="$DB_U" DB_PASSWORD="$DB_PW" DB_NAME="$DB_N" node src/server.js >"$BACKEND_LOG" 2>&1) &
     BACKEND_PID=$!
 
     for _ in $(seq 1 15); do
@@ -204,14 +206,13 @@ fi
 
 WS_CHECK=$(NODE_PATH="$HEMES_ROOT/apps/backend/node_modules" node -e '
 const WebSocket = require("ws");
-const host = process.argv[1];
-const port = process.argv[2];
-const tokenA = process.argv[3];
-const tokenB = process.argv[4];
-const userB = process.argv[5];
+const port = process.argv[1];
+const tokenA = process.argv[2];
+const tokenB = process.argv[3];
+const userB = process.argv[4];
 
-const wsA = new WebSocket(`ws://${host}:${port}/ws?token=${tokenA}`);
-const wsB = new WebSocket(`ws://${host}:${port}/ws?token=${tokenB}`);
+const wsA = new WebSocket(`ws://127.0.0.1:${port}/ws?token=${tokenA}`);
+const wsB = new WebSocket(`ws://127.0.0.1:${port}/ws?token=${tokenB}`);
 
 const timer = setTimeout(() => { console.log("TIMEOUT"); process.exit(1); }, 4000);
 
@@ -235,7 +236,7 @@ wsB.on("message", (data) => {
         process.exit(0);
     }
 });
-' "$HOST" "$BACKEND_PORT" "$TOKEN_A" "$TOKEN_B" "$USER_B" 2>/dev/null || echo "WS_ERROR")
+' "$BACKEND_PORT" "$TOKEN_A" "$TOKEN_B" "$USER_B" 2>/dev/null || echo "WS_ERROR")
 
 if [ "$WS_CHECK" = "RELAY_OK" ]; then
     record_pass "WebSocket real-time relay verified ($USER_A -> Backend -> $USER_B)"
