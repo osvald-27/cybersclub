@@ -1,11 +1,11 @@
 # CybersClub Isolated Lab Topology
 
 ## Network Layout
-- **Subnet:** `192.168.50.0/24` (Isolated AP / Dedicated Switch — no bridge to university network)
-- **Instructor Target Host:** `192.168.50.10`
-- **Student Workstations:** `192.168.50.101` – `192.168.50.150`
+- **Subnet:** `<LAB_SUBNET>` (Isolated AP / Dedicated Switch — no bridge to university network)
+- **Instructor Target Host:** `<TARGET_IP>`
+- **Student Workstations:** `<TARGET_IP>1` – `192.168.50.150`
 
-## Active Services on Target Host (`192.168.50.10`)
+## Active Services on Target Host (`<TARGET_IP>`)
 
 | Port | Service | Tier / Role |
 | :--- | :--- | :--- |

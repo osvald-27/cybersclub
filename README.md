@@ -58,6 +58,6 @@ For full LAN DNS (`https://hemes.com`) and Ubuntu NAT VM hosting instructions, s
 ---
 
 ## Rules of Engagement
-* **Authorization Only:** Test exclusively against designated lab targets inside the isolated club subnet (`192.168.50.0/24`) or local VMs/containers.
+* **Authorization Only:** Test exclusively against designated lab targets inside the isolated club subnet (`<LAB_SUBNET>`) or local VMs/containers.
 * **No Unauthorized Scanning:** Never scan university infrastructure or personal devices without explicit permission.
 * **No Real Credentials:** Use dummy test accounts only during lab exercises.

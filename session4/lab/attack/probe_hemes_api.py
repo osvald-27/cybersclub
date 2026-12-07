@@ -1,10 +1,12 @@
+import os
 import sys
 import json
 import urllib.request
 import urllib.error
 
-TARGET = sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1"
-BASE = f"http://{TARGET}:8000/api"
+TARGET = sys.argv[1] if len(sys.argv) > 1 else os.getenv("TARGET_IP", "127.0.0.1")
+PORT = os.getenv("BACKEND_PORT", "8000")
+BASE = f"http://{TARGET}:{PORT}/api"
 
 def req(path, method="GET", payload=None, token=None):
     headers = {"Content-Type": "application/json"}
