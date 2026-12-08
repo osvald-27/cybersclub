@@ -26,3 +26,4 @@ session4/bin/*
 .DS_Store
 Thumbs.db
 package-lock.json
+.~lock.*
