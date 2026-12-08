@@ -1,6 +1,6 @@
 # Hemes — Complete LAN Hosting, DNS & Operations Manual
 
-This manual provides the end-to-end procedure for hosting **Hemes** inside an **Ubuntu NAT Virtual Machine**, exposing it via local DNS at **`http://hemes.com`** for student laptops and smartphones on the CybersClub LAN, and managing all services during and after a session.
+This manual provides the end-to-end procedure for hosting **Hemes** inside an **Ubuntu NAT Virtual Machine**, exposing it via local DNS at **`http://hemes.cm`** for student laptops and smartphones on the CybersClub LAN, and managing all services during and after a session.
 
 ---
 
@@ -28,11 +28,11 @@ Because the Ubuntu VM sits behind a **NAT** interface (`<VM_GUEST_IP>`), devices
 ```text
 [Student Laptop / Phone]
    │
-   ├── 1. DNS Query (UDP/TCP 53): "What is the IP of https://hemes.com?"
+   ├── 1. DNS Query (UDP/TCP 53): "What is the IP of https://hemes.cm?"
    │      └──> Host Machine (<HOST_LAN_IP>:53) ──[NAT Forward]──> VM dnsmasq (<VM_GUEST_IP>:53)
-   │      <── Replies: "https://hemes.com = <HOST_LAN_IP>"
+   │      <── Replies: "https://hemes.cm = <HOST_LAN_IP>"
    │
-   └── 2. HTTP / WebSocket Traffic (TCP 80): "GET http://hemes.com"
+   └── 2. HTTP / WebSocket Traffic (TCP 80): "GET http://hemes.cm"
           └──> Host Machine (<HOST_LAN_IP>:80) ──[NAT Forward]──> VM Nginx (<VM_GUEST_IP>:80)
                  ├── /api/*  ──> Node.js REST API (127.0.0.1:8000) ──> PostgreSQL (127.0.0.1:5432)
                  ├── /ws     ──> Node.js WebSocket Relay (127.0.0.1:8000)
@@ -83,7 +83,7 @@ sudo ./tools/development/setup-vm-dns.sh
 
 Verify local DNS resolution inside the VM:
 ```bash
-dig @127.0.0.1 https://hemes.com +short
+dig @127.0.0.1 https://hemes.cm +short
 # Expected output: your <HOST_LAN_IP>
 ```
 
@@ -119,7 +119,7 @@ dig @127.0.0.1 https://hemes.com +short
 3. **Verify live routing:**
    ```bash
    ss -lntp | grep -E '80|3000|5432|8000'
-   curl -i -H "Host: www.hemes.com" http://127.0.0.1
+   curl -i -H "Host: www.hemes.cm" http://127.0.0.1
    ```
 
 ---

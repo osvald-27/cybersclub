@@ -10,8 +10,8 @@ Hemes separates identity discovery from message storage:
 
 | Tier | Technology | Internal Port | Public LAN Entry | Responsibility |
 | :--- | :--- | :--- | :--- | :--- |
-| **Presentation & Storage** | React + Vite + Browser `localStorage` | `3000` | `http://hemes.com` (Port `80`) | Login/Register UI, friend search, and local chat persistence |
-| **Application & Relay** | Node.js + Express + `ws` | `8000` | `http://hemes.com` & `/ws` | Authentication, JWT sessions, directory search, transient WS relay |
+| **Presentation & Storage** | React + Vite + Browser `localStorage` | `3000` | `http://hemes.cm` (Port `80`) | Login/Register UI, friend search, and local chat persistence |
+| **Application & Relay** | Node.js + Express + `ws` | `8000` | `http://hemes.cm` & `/ws` | Authentication, JWT sessions, directory search, transient WS relay |
 | **Data Directory** | PostgreSQL | `5432` | `127.0.0.1` (Internal only) | Stores `users` table (`id`, `username`, `password_hash`) |
 
 ---
@@ -28,12 +28,12 @@ cp .env.example .env
 
 ---
 
-## LAN Access via DNS (`http://hemes.com`)
+## LAN Access via DNS (`http://hemes.cm`)
 
-On the isolated CybersClub LAN, a local DNS responder (`dnsmasq`) and reverse proxy (`nginx`) map `https://hemes.com` directly to your configured `HOST_LAN_IP` so students on laptops and phones do not need to type IP addresses or port numbers:
+On the isolated CybersClub LAN, a local DNS responder (`dnsmasq`) and reverse proxy (`nginx`) map `https://hemes.cm` directly to your configured `HOST_LAN_IP` so students on laptops and phones do not need to type IP addresses or port numbers:
 
 1. Connect your laptop or phone to the **CybersClub Wi-Fi / LAN**.
-2. Open any browser and navigate to **`http://hemes.com`**.
+2. Open any browser and navigate to **`http://hemes.cm`**.
 3. Create an account with a unique username and password.
 4. Search for a friend's username in the left sidebar and start chatting.
 
@@ -65,7 +65,7 @@ make frontend
 
 ## Deployment & Service Automation
 
-After configuring `.env` (`cp .env.example .env`), bring local DNS (`https://hemes.com`), Nginx reverse proxy (Port `80`), and auto-starting `systemd` services live on your Ubuntu VM:
+After configuring `.env` (`cp .env.example .env`), bring local DNS (`https://hemes.cm`), Nginx reverse proxy (Port `80`), and auto-starting `systemd` services live on your Ubuntu VM:
 
 ```bash
 cd targets/hemes

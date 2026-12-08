@@ -53,7 +53,7 @@ make db-init
 make backend   # Terminal 1 (Port 8000)
 make frontend  # Terminal 2 (Port 3000)
 ```
-For full LAN DNS (`https://hemes.com`) and Ubuntu NAT VM hosting instructions, see `targets/hemes/docs/operations-manual.md`.
+For full LAN DNS (`https://hemes.cm`) and Ubuntu NAT VM hosting instructions, see `targets/hemes/docs/operations-manual.md`.
 
 ---
 
