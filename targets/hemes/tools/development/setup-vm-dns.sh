@@ -112,7 +112,7 @@ sudo -u postgres psql -d template1 -c "REINDEX DATABASE template1;" -c "ALTER DA
 sudo -u postgres psql -c "ALTER USER ${DB_USER:-postgres} WITH PASSWORD '${DB_PASSWORD:-postgres}';" >/dev/null 2>&1 || true
 sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname = '${DB_NAME:-hemes}'" | grep -q 1 || \
     sudo -u postgres psql -c "CREATE DATABASE ${DB_NAME:-hemes};"
-sudo -u postgres psql -d "${DB_NAME:-hemes}" -f "$HEMES_ROOT/database/migrations/001_create_users.sql"
+for f in "$HEMES_ROOT"/database/migrations/*.sql; do sudo -u postgres psql -d "${DB_NAME:-hemes}" -f "$f"; done
 
 echo "[*] Installing Node.js dependencies..."
 (cd "$HEMES_ROOT/apps/backend" && npm install)

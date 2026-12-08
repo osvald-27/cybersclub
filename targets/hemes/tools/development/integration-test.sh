@@ -122,8 +122,7 @@ if pg_isready -h "$HOST" -p "$DB_P" >/dev/null 2>&1; then
     sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname = '${DB_N}'" 2>/dev/null | grep -q 1 || \
         sudo -u postgres psql -c "CREATE DATABASE ${DB_N};" >/dev/null 2>&1 || true
 
-    DB_ERR=$(PGPASSWORD="$DB_PW" psql -h "$HOST" -p "$DB_P" -U "$DB_U" -d "$DB_N" \
-        -f "$HEMES_ROOT/database/migrations/001_create_users.sql" 2>&1)
+    DB_ERR=$(for f in "$HEMES_ROOT"/database/migrations/*.sql; do PGPASSWORD="$DB_PW" psql -h "$HOST" -p "$DB_P" -U "$DB_U" -d "$DB_N" -f "$f" || exit 1; done 2>&1)
     if [ $? -eq 0 ]; then
         record_pass "PostgreSQL '${DB_N}' TCP auth and users schema verified"
     else

@@ -9,7 +9,7 @@ install:
 
 db-init:
 	psql -U $(DB_USER) -tc "SELECT 1 FROM pg_database WHERE datname = '$(DB_NAME)'" | grep -q 1 || psql -U $(DB_USER) -c "CREATE DATABASE $(DB_NAME)"
-	psql -U $(DB_USER) -d $(DB_NAME) -f database/migrations/001_create_users.sql
+	for f in database/migrations/*.sql; do psql -U $(DB_USER) -d $(DB_NAME) -f "$$f"; done
 
 backend:
 	cd apps/backend && npm start
