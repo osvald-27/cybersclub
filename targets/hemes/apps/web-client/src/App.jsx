@@ -2,18 +2,45 @@ import React, { useState, useEffect, useRef } from "react";
 import { authRequest, searchFriends, fetchConversation, WS_BASE } from "./services/api.js";
 import { loadChats, saveMessageLocally } from "./storage/chat-db.js";
 
+const SESSION_KEY = "hemes_auth_session";
+
+function loadSavedSession() {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
-  const [session, setSession] = useState(null);
+  const [session, setSession] = useState(loadSavedSession);
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
-  const [activePeer, setActivePeer] = useState("");
+  const [activePeer, setActivePeer] = useState(() => {
+    const saved = loadSavedSession();
+    return saved ? localStorage.getItem(`hemes_active_peer_${saved.user.username}`) || "" : "";
+  });
   const [vault, setVault] = useState({});
   const [draft, setDraft] = useState("");
   const wsRef = useRef(null);
+
+  function saveSession(data) {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(data));
+    setSession(data);
+    setActivePeer(localStorage.getItem(`hemes_active_peer_${data.user.username}`) || "");
+  }
+
+  function handleLogout() {
+    localStorage.removeItem(SESSION_KEY);
+    setSession(null);
+    setActivePeer("");
+    setResults([]);
+    setVault({});
+  }
 
   useEffect(() => {
     if (!session) return;
@@ -23,8 +50,18 @@ export default function App() {
     ws.onmessage = (event) => {
       const pkt = JSON.parse(event.data);
       if (pkt.type === "MSG_DELIVER") {
-        setVault(() => ({ ...saveMessageLocally(session.user.username, pkt.from, { id: pkt.id, from: pkt.from, text: pkt.text, timestamp: pkt.timestamp }) }));
+        setVault(() => ({
+          ...saveMessageLocally(session.user.username, pkt.from, {
+            id: pkt.id,
+            from: pkt.from,
+            text: pkt.text,
+            timestamp: pkt.timestamp
+          })
+        }));
       }
+    };
+    ws.onclose = (ev) => {
+      if (ev.code === 4001) handleLogout();
     };
     return () => ws.close();
   }, [session]);
@@ -35,7 +72,13 @@ export default function App() {
   }, [query, session]);
 
   useEffect(() => {
-    if (!session || !activePeer) return;
+    if (!session) return;
+    if (activePeer) {
+      localStorage.setItem(`hemes_active_peer_${session.user.username}`, activePeer);
+    } else {
+      localStorage.removeItem(`hemes_active_peer_${session.user.username}`);
+    }
+    if (!activePeer) return;
     fetchConversation(activePeer, session.token).then((serverMsgs) => {
       setVault((prev) => {
         const next = { ...prev, [activePeer]: serverMsgs };
@@ -48,14 +91,25 @@ export default function App() {
   async function handleAuth(e) {
     e.preventDefault();
     setError("");
-    try { setSession(await authRequest(mode, username, password)); } catch (err) { setError(err.message); }
+    try {
+      const data = await authRequest(mode, username, password);
+      saveSession(data);
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   function sendMessage(e) {
     e.preventDefault();
     if (!draft.trim() || !activePeer || !wsRef.current) return;
     wsRef.current.send(JSON.stringify({ type: "MSG_SEND", to: activePeer, text: draft }));
-    setVault({ ...saveMessageLocally(session.user.username, activePeer, { from: session.user.username, text: draft, timestamp: new Date().toISOString() }) });
+    setVault({
+      ...saveMessageLocally(session.user.username, activePeer, {
+        from: session.user.username,
+        text: draft,
+        timestamp: new Date().toISOString()
+      })
+    });
     setDraft("");
   }
 
@@ -77,14 +131,19 @@ export default function App() {
   const messages = vault[activePeer] || [];
   return (
     <div style={{ display: "flex", height: "100vh" }}>
-      <div style={{ width: 280, borderRight: "1px solid #30363d", padding: 16 }}>
-        <div>Logged in as: <strong>@{session.user.username}</strong></div>
-        <div style={{ fontSize: 12, color: "#8b949e", marginBottom: 12 }}>Synced with PostgreSQL DB</div>
+      <div style={{ width: 280, borderRight: "1px solid #30363d", padding: 16, display: "flex", flexDirection: "column" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div>Logged in as: <strong>@{session.user.username}</strong></div>
+          <button onClick={handleLogout} style={{ background: "#21262d", color: "#f85149", border: "1px solid #30363d", padding: "4px 8px", cursor: "pointer", borderRadius: 4 }}>Logout</button>
+        </div>
+        <div style={{ fontSize: 12, color: "#8b949e", marginBottom: 12, marginTop: 4 }}>Synced with PostgreSQL DB</div>
         <input placeholder="Search friends on LAN..." value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: "100%", padding: 8, boxSizing: "border-box", marginBottom: 12, background: "#161b22", color: "#e6edf3", border: "1px solid #30363d" }} />
         <div style={{ fontSize: 12, color: "#8b949e", marginBottom: 6 }}>DIRECTORY RESULTS</div>
-        {results.map((u) => (
-          <div key={u.id} onClick={() => setActivePeer(u.username)} style={{ padding: 8, cursor: "pointer", background: activePeer === u.username ? "#1f6feb33" : "transparent" }}>@{u.username} {u.online ? "[online]" : "[offline]"}</div>
-        ))}
+        <div style={{ flex: 1, overflowY: "auto" }}>
+          {results.map((u) => (
+            <div key={u.id} onClick={() => setActivePeer(u.username)} style={{ padding: 8, cursor: "pointer", background: activePeer === u.username ? "#1f6feb33" : "transparent" }}>@{u.username} {u.online ? "[online]" : "[offline]"}</div>
+          ))}
+        </div>
       </div>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: 16 }}>
         {activePeer ? (
