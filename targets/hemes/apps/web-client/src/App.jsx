@@ -24,9 +24,22 @@ export default function App() {
     const saved = loadSavedSession();
     return saved ? localStorage.getItem(`hemes_active_peer_${saved.user.username}`) || "" : "";
   });
+  const [unread, setUnread] = useState({});
   const [vault, setVault] = useState({});
   const [draft, setDraft] = useState("");
   const wsRef = useRef(null);
+  const activePeerRef = useRef(activePeer);
+
+  useEffect(() => {
+    activePeerRef.current = activePeer;
+    if (activePeer) {
+      setUnread((prev) => {
+        const copy = { ...prev };
+        delete copy[activePeer];
+        return copy;
+      });
+    }
+  }, [activePeer]);
 
   function saveSession(data) {
     localStorage.setItem(SESSION_KEY, JSON.stringify(data));
@@ -40,36 +53,59 @@ export default function App() {
     setActivePeer("");
     setResults([]);
     setVault({});
+    setUnread({});
   }
 
   useEffect(() => {
     if (!session) return;
     setVault(loadChats(session.user.username));
-    const ws = new WebSocket(`${WS_BASE}?token=${session.token}`);
-    wsRef.current = ws;
-    ws.onmessage = (event) => {
-      const pkt = JSON.parse(event.data);
-      if (pkt.type === "MSG_DELIVER") {
-        setVault(() => ({
-          ...saveMessageLocally(session.user.username, pkt.from, {
-            id: pkt.id,
-            from: pkt.from,
-            text: pkt.text,
-            timestamp: pkt.timestamp
-          })
-        }));
-      }
+    let cancelled = false;
+    let reconnectTimer = null;
+
+    function connectWs() {
+      if (cancelled) return;
+      const ws = new WebSocket(`${WS_BASE}?token=${session.token}`);
+      wsRef.current = ws;
+
+      ws.onmessage = (event) => {
+        const pkt = JSON.parse(event.data);
+        if (pkt.type === "MSG_DELIVER") {
+          setVault(() => ({
+            ...saveMessageLocally(session.user.username, pkt.from, {
+              id: pkt.id,
+              from: pkt.from,
+              text: pkt.text,
+              timestamp: pkt.timestamp
+            })
+          }));
+          if (activePeerRef.current !== pkt.from) {
+            setUnread((prev) => ({ ...prev, [pkt.from]: (prev[pkt.from] || 0) + 1 }));
+          }
+          searchFriends(query, session.token).then(setResults);
+        }
+      };
+
+      ws.onclose = (ev) => {
+        if (ev.code === 4001) {
+          handleLogout();
+        } else if (!cancelled) {
+          reconnectTimer = setTimeout(connectWs, 1500);
+        }
+      };
+    }
+
+    connectWs();
+    return () => {
+      cancelled = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (wsRef.current) wsRef.current.close();
     };
-    ws.onclose = (ev) => {
-      if (ev.code === 4001) handleLogout();
-    };
-    return () => ws.close();
-  }, [session]);
+  }, [session?.token]);
 
   useEffect(() => {
     if (!session) return;
     searchFriends(query, session.token).then(setResults);
-  }, [query, session]);
+  }, [query, session?.token]);
 
   useEffect(() => {
     if (!session) return;
@@ -86,7 +122,7 @@ export default function App() {
         return next;
       });
     });
-  }, [activePeer, session]);
+  }, [activePeer, session?.token]);
 
   async function handleAuth(e) {
     e.preventDefault();
@@ -101,7 +137,7 @@ export default function App() {
 
   function sendMessage(e) {
     e.preventDefault();
-    if (!draft.trim() || !activePeer || !wsRef.current) return;
+    if (!draft.trim() || !activePeer || !wsRef.current || wsRef.current.readyState !== 1) return;
     wsRef.current.send(JSON.stringify({ type: "MSG_SEND", to: activePeer, text: draft }));
     setVault({
       ...saveMessageLocally(session.user.username, activePeer, {
@@ -136,12 +172,15 @@ export default function App() {
           <div>Logged in as: <strong>@{session.user.username}</strong></div>
           <button onClick={handleLogout} style={{ background: "#21262d", color: "#f85149", border: "1px solid #30363d", padding: "4px 8px", cursor: "pointer", borderRadius: 4 }}>Logout</button>
         </div>
-        <div style={{ fontSize: 12, color: "#8b949e", marginBottom: 12, marginTop: 4 }}>Synced with PostgreSQL DB</div>
+        <div style={{ fontSize: 12, color: "#8b949e", marginBottom: 12, marginTop: 4 }}>Real-time WS + PostgreSQL</div>
         <input placeholder="Search friends on LAN..." value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: "100%", padding: 8, boxSizing: "border-box", marginBottom: 12, background: "#161b22", color: "#e6edf3", border: "1px solid #30363d" }} />
         <div style={{ fontSize: 12, color: "#8b949e", marginBottom: 6 }}>DIRECTORY RESULTS</div>
         <div style={{ flex: 1, overflowY: "auto" }}>
           {results.map((u) => (
-            <div key={u.id} onClick={() => setActivePeer(u.username)} style={{ padding: 8, cursor: "pointer", background: activePeer === u.username ? "#1f6feb33" : "transparent" }}>@{u.username} {u.online ? "[online]" : "[offline]"}</div>
+            <div key={u.id} onClick={() => setActivePeer(u.username)} style={{ padding: 8, cursor: "pointer", background: activePeer === u.username ? "#1f6feb33" : "transparent", display: "flex", justifyContent: "space-between" }}>
+              <span>@{u.username} {u.online ? "[online]" : "[offline]"}</span>
+              {unread[u.username] ? <span style={{ color: "#3fb950", fontWeight: "bold" }}>+{unread[u.username]}</span> : null}
+            </div>
           ))}
         </div>
       </div>
